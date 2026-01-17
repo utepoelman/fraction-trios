@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nugget's Fraction Trios</title>
+    <style>
+        :root {
+            --primary-color: #6c5ce7;
+            --secondary-color: #a29bfe;
+            --bg-color: #f0f3f5;
+            --card-back-bg: #dfe6e9;
+            --text-color: #2d3436;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        /* --- Layout --- */
+        header, #nugget-area, #start-screen, #game-controls, #cert-buttons-container {
+            box-sizing: border-box;
+        }
+
+        header { text-align: center; padding: 20px; }
+
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 95%;
+            max-width: 1200px;
+            position: relative;
+            padding-bottom: 50px;
+        }
+
+        /* --- Nugget Area (Top) --- */
+        #nugget-area {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        #nugget-top-img {
+            width: 150px;
+            height: auto;
+            transition: transform 0.3s ease;
+        }
+        #nugget-top-img:hover { transform: scale(1.05) rotate(5deg); }
+
+        .speech-bubble {
+            background: white;
+            border-radius: 20px;
+            padding: 15px 25px;
+            margin-left: 20px;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            max-width: 400px;
+            font-size: 1.1em;
+            border: 2px solid var(--primary-color);
+        }
+        .speech-bubble:after {
+            content: ''; position: absolute; left: 0; top: 50%; width: 0; height: 0;
+            border: 15px solid transparent; border-right-color: var(--primary-color);
+            border-left: 0; margin-top: -15px; margin-left: -15px;
+        }
+
+        /* --- Menu & Buttons --- */
+        #start-screen {
+            display: flex; flex-direction: column; align-items: center; gap: 15px;
+            background: white; padding: 30px; border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .btn {
+            background-color: var(--primary-color); color: white; border: none;
+            padding: 12px 25px; margin: 5px; border-radius: 8px; font-size: 1.1rem;
+            cursor: pointer; transition: background 0.2s; min-width: 200px;
+        }
+        .btn:hover { background-color: #5649c0; }
+        .btn.secondary { background-color: #b2bec3; color: #2d3436; }
+        .btn.outline { background: transparent; border: 2px solid var(--primary-color); color: var(--primary-color); }
+        .btn.outline:hover { background: #f0edff; }
+
+        .hidden { display: none !important; }
+
+        /* --- In-Game Controls --- */
+        #game-controls {
+            display: flex; flex-direction: column; align-items: center;
+            margin-bottom: 20px; gap: 10px; width: 100%;
+        }
+        #stats-bar {
+            background: var(--primary-color); color: white; padding: 10px 20px;
+            border-radius: 20px; font-weight: bold; font-size: 1.2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .settings-slider-container {
+            background: white; padding: 10px 20px; border-radius: 10px;
+            display: flex; align-items: center; gap: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        /* --- Game Board & Cards --- */
+        #board {
+            display: grid; grid-template-columns: repeat(6, 1fr); gap: 15px;
+            perspective: 1000px; margin-bottom: 40px;
+        }
+        @media (max-width: 900px) { #board { grid-template-columns: repeat(4, 1fr); } }
+        @media (max-width: 600px) { #board { grid-template-columns: repeat(3, 1fr); } }
+
+        .card {
+            background-color: transparent; width: 120px; height: 120px;
+            cursor: pointer; position: relative; transform-style: preserve-3d;
+            transition: transform 0.6s;
+        }
+        .card.flipped { transform: rotateY(180deg); }
+        .card.matched { visibility: hidden; opacity: 0; transition: visibility 0s 0.5s, opacity 0.5s linear; cursor: default; }
+
+        /* Animations */
+        @keyframes shake { 0%, 100% { transform: translateX(0) rotateY(180deg); } 25% { transform: translateX(-10px) rotateY(180deg); } 75% { transform: translateX(10px) rotateY(180deg); } }
+        @keyframes shake-faceup { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+        .card.shaking { animation: shake 0.5s; }
+        .card.shaking-faceup { animation: shake-faceup 0.5s; }
+
+        .card-face {
+            position: absolute; width: 100%; height: 100%;
+            -webkit-backface-visibility: hidden; backface-visibility: hidden;
+            border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 2px solid #ddd;
+        }
+        .card-front { background-color: white; transform: rotateY(180deg); color: #2d3436; overflow: hidden; }
+        .open-mode .card-front { transform: rotateY(0deg); }
+        .open-mode .card-back { display: none; }
+        .card.selected .card-front { border: 4px solid var(--primary-color); background-color: #f0edff; }
+        .card-back { background-color: #e0dfff; transform: rotateY(0deg); }
+        .card-back img { width: 80%; height: auto; opacity: 0.9; }
+
+        /* --- Content Formatting --- */
+        .fraction-stack { display: flex; flex-direction: column; align-items: center; font-family: 'Times New Roman', serif; font-size: 2rem; font-weight: bold; line-height: 1; }
+        .numerator { border-bottom: 3px solid #2d3436; padding: 0 5px 2px 5px; }
+        .denominator { padding-top: 2px; }
+        .fraction-grid { display: grid; border: 2px solid black; width: 80px; height: 80px; background: white; }
+        .grid-cell { border: 1px solid black; box-sizing: border-box; }
+        .shaded { background-color: #8c8cff !important; /* Important for print */ }
+
+        /* --- Winner Modal --- */
+        #modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 2000;
+        }
+        .modal-content {
+            background: white; padding: 30px; border-radius: 15px; text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-width: 400px; width: 90%;
+            border: 4px solid var(--primary-color);
+        }
+        .modal-input { padding: 10px; font-size: 1.2rem; width: 80%; margin: 20px 0; border: 2px solid #ccc; border-radius: 5px; }
+
+        /* --- Certificate --- */
+        #certificate-view {
+            text-align: center; background: white; padding: 40px;
+            border: 10px double var(--primary-color); border-radius: 15px;
+            max-width: 700px; width: 100%; box-sizing: border-box;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); margin: auto;
+        }
+        .cert-title { font-family: 'Times New Roman', serif; font-size: 3rem; color: var(--primary-color); margin-bottom: 10px; }
+        .cert-body { font-size: 1.3rem; margin: 30px 0; line-height: 1.6; }
+        .cert-name-display {
+            font-family: 'Brush Script MT', cursive; font-size: 3rem; color: #2d3436;
+            border-bottom: 2px solid #2d3436; padding: 0 20px; display: inline-block; margin-bottom: 10px;
+        }
+        .cert-signature-area {
+            display: flex; align-items: center; justify-content: center; gap: 30px; margin-top: 40px;
+        }
+        .cert-nugget-stamp { width: 100px; height: auto; transform: rotate(-10deg); opacity: 0.9; }
+        .paw-print { color: var(--primary-color); font-size: 3rem; transform: rotate(-15deg); }
+        .cert-meta { font-size: 0.9rem; color: #636e72; margin-top: 30px; border-top: 1px solid #dfe6e9; padding-top: 10px; }
+
+        /* Buttons below certificate */
+        #cert-buttons-container {
+            display: flex; justify-content: center; gap: 20px; margin-top: 30px;
+        }
+
+        /* --- PRINT STYLES --- */
+        #print-layout { display: none; } /* Hidden normally */
+
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+
+            html, body {
+                margin: 0; padding: 0; width: 100%; height: auto;
+                background: white;
+            }
+
+            header, #nugget-area, #start-screen, #game-controls,
+            #board, #modal-overlay, #cert-buttons-container {
+                display: none !important;
+            }
+
+            #game-container {
+                display: block; width: 100%; max-width: none; margin: 0; padding: 0;
+            }
+            #certificate-view:not(.hidden) {
+                display: block !important;
+                position: absolute; left: 0; top: 0; width: 100%;
+                border: 5px solid var(--primary-color);
+                box-shadow: none; margin: 20px auto;
+            }
+
+            /* Position Absolute to start at top of page 1 */
+            #print-layout.visible-print {
+                display: block !important;
+                position: absolute; 
+                top: 0; left: 0; width: 100%;
+            }
+            
+            .print-page {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                grid-template-rows: repeat(6, 1fr);
+                gap: 10px;
+                width: 100%;
+                height: 98vh; /* Fits on A4 */
+                page-break-after: always;
+                margin: 0;
+                padding: 20px;
+                box-sizing: border-box;
+            }
+            
+            .print-card {
+                display: flex; align-items: center; justify-content: center;
+                height: 100%; width: 100%;
+                border: 1px dashed #ccc;
+            }
+            
+            .print-card .card-face {
+                position: relative; transform: none; box-shadow: none;
+                border: 2px solid #333; width: 90%; height: 90%;
+            }
+            
+            .print-card .card-back { background-color: #e0dfff !important; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="no-print">
+        <h1>Nugget's Fraction Trios</h1>
+    </header>
+
+    <div id="game-container">
+        
+        <div id="nugget-area" class="no-print">
+            <img src="Nugget.png" alt="Nugget" id="nugget-top-img" onerror="this.src='https://api.dicebear.com/7.x/thumbs/svg?seed=Nugget&backgroundColor=fab1a0'">
+            <div class="speech-bubble" id="nugget-speech">
+                Hi! I'm Nugget. Let's find the matching Fraction Trios!
+            </div>
+        </div>
+
+        <div id="start-screen" class="no-print">
+            <button class="btn" onclick="startGame('open')">Mode 1: Mix & Match (Face Up)</button>
+            <button class="btn" onclick="startGame('memory')">Mode 2: Memory Game (Face Down)</button>
+            <div style="height: 10px;"></div>
+            <button class="btn outline" onclick="printCardSet()">Teacher: Print Card Set</button>
+        </div>
+
+        <div id="game-controls" class="hidden no-print">
+            <div id="mode2-settings" class="settings-slider-container hidden">
+                <label for="time-slider"><strong>Preview Time:</strong> <span id="time-display">2.0</span>s</label>
+                <input type="range" id="time-slider" min="500" max="5000" step="500" value="2000" oninput="updateTimeDisplay()">
+            </div>
+            <div id="stats-bar" class="hidden">
+                <span id="stats-text">Attempts: 0</span>
+            </div>
+        </div>
+
+        <div id="board" class="hidden no-print"></div>
+
+        <div id="modal-overlay" class="hidden no-print">
+            <div class="modal-content">
+                <h2>Congratulations!</h2>
+                <p>You found all the trios!</p>
+                <p>Please enter your name for the certificate:</p>
+                <input type="text" id="winner-name-input" class="modal-input" placeholder="Your Name" maxlength="20">
+                <br>
+                <button class="btn" onclick="claimCertificate()">Claim Certificate</button>
+            </div>
+        </div>
+
+        <div id="certificate-view" class="hidden">
+            <div class="cert-title">Certificate of Achievement</div>
+            <div class="cert-body">
+                This certifies that<br><br>
+                <div class="cert-name-display" id="final-cert-name">Student Name</div>
+                <br><br>
+                has successfully mastered<br>
+                <strong>Matching Fraction Trios!</strong>
+            </div>
+            
+            <div class="cert-signature-area">
+                <img src="Nugget.png" alt="Nugget Stamp" class="cert-nugget-stamp">
+                <div>
+                    <div class="paw-print">🐾</div>
+                    <div style="font-family: cursive; margin-top: 5px;">Nugget Approved!</div>
+                </div>
+            </div>
+
+            <div class="cert-meta">
+                Completed on: <span id="cert-date"></span> <br>
+                <span id="cert-extra-info"></span>
+            </div>
+        </div>
+
+        <div id="cert-buttons-container" class="hidden no-print">
+            <button class="btn" onclick="location.reload()">Play Again</button>
+            <button class="btn secondary" onclick="window.print()">Print Certificate</button>
+        </div>
+
+    </div>
+
+    <div id="print-layout"></div>
+
+<script>
+    // --- Configuration & State ---
+    let previewDuration = 2000;
+    
+    // MASTER POOL (31 Unique Trios)
+    // Grids hardcoded to ensure Full Rows or Full Cols based on the Unsimplified Fraction
+    const masterPool = [
+        // 1/2
+        { r:4, c:2, s:4, fill:'cols', v1:'4/8', v2:'1/2' }, // 4/8 -> 4x2 grid, 4 shaded = 2 full cols
+
+        // 1/3
+        { r:4, c:3, s:4, fill:'cols', v1:'4/12', v2:'1/3' }, // 4/12 -> 4x3 grid, 4 shaded = 1 full col
+
+        // 2/3
+        { r:5, c:3, s:10, fill:'cols', v1:'10/15', v2:'2/3' }, // 10/15 -> 5x3 grid, 10 shaded = 2 full cols
+
+        // 1/4
+        { r:5, c:4, s:5, fill:'cols', v1:'5/20', v2:'1/4' }, // 5/20 -> 5x4 grid, 5 shaded = 1 full col
+
+        // 3/4
+        { r:3, c:4, s:9, fill:'cols', v1:'9/12', v2:'3/4' }, // 9/12 -> 3x4 grid, 9 shaded = 3 full cols
+
+        // 1/5
+        { r:2, c:5, s:2, fill:'cols', v1:'2/10', v2:'1/5' }, // 2/10 -> 2x5 grid, 2 shaded = 1 full col
+
+        // 2/5 (Corrected from 3/15 to 6/15 to match 2/5 target)
+        { r:3, c:5, s:6, fill:'cols', v1:'6/15', v2:'2/5' }, // 6/15 -> 3x5 grid, 6 shaded = 2 full cols
+
+        // 3/5
+        { r:4, c:5, s:12, fill:'cols', v1:'12/20', v2:'3/5' }, // 12/20 -> 4x5 grid, 12 shaded = 3 full cols
+
+        // 4/5
+        { r:3, c:5, s:12, fill:'cols', v1:'12/15', v2:'4/5' }, // 12/15 -> 3x5 grid, 12 shaded = 4 full cols
+
+        // 1/6
+        { r:3, c:6, s:3, fill:'cols', v1:'3/18', v2:'1/6' }, // 3/18 -> 3x6 grid, 3 shaded = 1 full col
+
+        // 5/6
+        { r:2, c:6, s:10, fill:'cols', v1:'10/12', v2:'5/6' }, // 10/12 -> 2x6 grid, 10 shaded = 5 full cols
+
+        // 1/7
+        { r:3, c:7, s:3, fill:'cols', v1:'3/21', v2:'1/7' }, // 3/21 -> 3x7 grid, 3 shaded = 1 full col
+
+        // 2/7
+        { r:2, c:7, s:4, fill:'cols', v1:'4/14', v2:'2/7' }, // 4/14 -> 2x7 grid, 4 shaded = 2 full cols
+
+        // 3/7
+        { r:4, c:7, s:12, fill:'cols', v1:'12/28', v2:'3/7' }, // 12/28 -> 4x7 grid, 12 shaded = 3 full cols
+
+        // 4/7
+        { r:3, c:7, s:12, fill:'cols', v1:'12/21', v2:'4/7' }, // 12/21 -> 3x7 grid, 12 shaded = 4 full cols
+
+        // 5/7
+        { r:2, c:7, s:10, fill:'cols', v1:'10/14', v2:'5/7' }, // 10/14 -> 2x7 grid, 10 shaded = 5 full cols
+
+        // 6/7
+        { r:3, c:7, s:18, fill:'cols', v1:'18/21', v2:'6/7' }, // 18/21 -> 3x7 grid, 18 shaded = 6 full cols
+
+        // 1/8
+        { r:3, c:8, s:3, fill:'cols', v1:'3/24', v2:'1/8' }, // 3/24 -> 3x8 grid, 3 shaded = 1 full col
+
+        // 3/8
+        { r:2, c:8, s:6, fill:'cols', v1:'6/16', v2:'3/8' }, // 6/16 -> 2x8 grid, 6 shaded = 3 full cols
+
+        // 5/8
+        { r:2, c:8, s:10, fill:'cols', v1:'10/16', v2:'5/8' }, // 10/16 -> 2x8 grid, 10 shaded = 5 full cols
+
+        // 7/8
+        { r:3, c:8, s:21, fill:'cols', v1:'21/24', v2:'7/8' }, // 21/24 -> 3x8 grid, 21 shaded = 7 full cols
+
+        // 1/9
+        { r:3, c:9, s:3, fill:'cols', v1:'3/27', v2:'1/9' }, // 3/27 -> 3x9 grid, 3 shaded = 1 full col
+
+        // 2/9 (Requested explicitly as 2x9 grid)
+        { r:2, c:9, s:4, fill:'cols', v1:'4/18', v2:'2/9' }, // 4/18 -> 2x9 grid, 4 shaded = 2 full cols
+
+        // 4/9
+        { r:3, c:9, s:12, fill:'cols', v1:'12/27', v2:'4/9' }, // 12/27 -> 3x9 grid, 12 shaded = 4 full cols
+
+        // 5/9
+        { r:3, c:9, s:15, fill:'cols', v1:'15/27', v2:'5/9' }, // 15/27 -> 3x9 grid, 15 shaded = 5 full cols
+
+        // 7/9
+        { r:2, c:9, s:14, fill:'cols', v1:'14/18', v2:'7/9' }, // 14/18 -> 2x9 grid, 14 shaded = 7 full cols
+
+        // 8/9
+        { r:3, c:9, s:24, fill:'cols', v1:'24/27', v2:'8/9' }, // 24/27 -> 3x9 grid, 24 shaded = 8 full cols
+
+        // 1/10
+        { r:3, c:10, s:3, fill:'cols', v1:'3/30', v2:'1/10' }, // 3/30 -> 3x10 grid, 3 shaded = 1 full col
+
+        // 3/10
+        { r:2, c:10, s:6, fill:'cols', v1:'6/20', v2:'3/10' }, // 6/20 -> 2x10 grid, 6 shaded = 3 full cols
+
+        // 7/10
+        { r:2, c:10, s:14, fill:'cols', v1:'14/20', v2:'7/10' }, // 14/20 -> 2x10 grid, 14 shaded = 7 full cols
+
+        // 9/10
+        { r:3, c:10, s:27, fill:'cols', v1:'27/30', v2:'9/10' } // 27/30 -> 3x10 grid, 27 shaded = 9 full cols
+    ];
+
+    let currentDeck = [];
+    let currentMode = '', selectedCards = [], matchesFound = 0, attempts = 0, mode1StartTime = null, mode1EndTime = null, isProcessing = false;
+    const totalSets = 8;
+
+    // --- DOM Elements ---
+    const board = document.getElementById('board');
+    const startScreen = document.getElementById('start-screen');
+    const gameControls = document.getElementById('game-controls');
+    const mode2Settings = document.getElementById('mode2-settings');
+    const nuggetSpeech = document.getElementById('nugget-speech');
+    const modalOverlay = document.getElementById('modal-overlay');
+    const certView = document.getElementById('certificate-view');
+    const certButtons = document.getElementById('cert-buttons-container');
+    const statsBar = document.getElementById('stats-bar');
+    const statsText = document.getElementById('stats-text');
+
+    // --- Helper: Generate Deck from Pool ---
+    function generateRandomDeck() {
+        let shuffledPool = [...masterPool].sort(() => 0.5 - Math.random());
+        let selectedTrios = shuffledPool.slice(0, 8);
+        let deck = [];
+        
+        selectedTrios.forEach((trio, index) => {
+            const setId = index + 1;
+            deck.push({ id: setId, type: 'grid', r: trio.r, c: trio.c, shaded: trio.s, fill: trio.fill });
+            deck.push({ id: setId, type: 'frac_full', val: trio.v1 });
+            deck.push({ id: setId, type: 'frac_simp', val: trio.v2 });
+        });
+        
+        return deck;
+    }
+
+    // --- Game Logic ---
+    function updateTimeDisplay() {
+        previewDuration = parseInt(document.getElementById('time-slider').value);
+        document.getElementById('time-display').innerText = (previewDuration / 1000).toFixed(1);
+    }
+
+    function startGame(mode) {
+        currentMode = mode;
+        startScreen.classList.add('hidden');
+        board.classList.remove('hidden');
+        gameControls.classList.remove('hidden');
+        attempts = 0; matchesFound = 0;
+        
+        if (mode === 'open') {
+            board.classList.add('open-mode');
+            statsBar.classList.add('hidden'); 
+            mode2Settings.classList.add('hidden');
+            nuggetSpeech.innerText = "Mode 1: Find the 3 matching cards! Pick one, then find its two partners.";
+            mode1StartTime = new Date();
+        } else {
+            board.classList.remove('open-mode');
+            statsBar.classList.remove('hidden');
+            mode2Settings.classList.remove('hidden');
+            updateStats();
+            nuggetSpeech.innerText = "Mode 2: Memory! Flip 3 cards. If they match, they disappear.";
+        }
+        
+        currentDeck = generateRandomDeck().sort(() => 0.5 - Math.random());
+        board.innerHTML = '';
+        currentDeck.forEach(data => board.appendChild(createCardElement(data)));
+    }
+
+    function updateStats() { statsText.innerText = `Attempts: ${attempts}`; }
+
+    function generateCardContent(data) {
+        if (data.type === 'grid') {
+            const grid = document.createElement('div');
+            grid.className = 'fraction-grid';
+            grid.style.gridTemplateRows = `repeat(${data.r}, 1fr)`;
+            grid.style.gridTemplateColumns = `repeat(${data.c}, 1fr)`;
+            if (data.fill === 'cols') grid.style.gridAutoFlow = 'column';
+            for (let i = 0; i < data.r * data.c; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell' + (i < data.shaded ? ' shaded' : '');
+                grid.appendChild(cell);
+            }
+            return grid;
+        } else {
+            const parts = data.val.split('/');
+            const cont = document.createElement('div'); cont.className = 'fraction-stack';
+            cont.innerHTML = `<span class="numerator">${parts[0]}</span><span class="denominator">${parts[1]}</span>`;
+            return cont;
+        }
+    }
+
+    function createCardElement(data) {
+        const card = document.createElement('div'); card.className = 'card'; card.dataset.id = data.id;
+        const front = document.createElement('div'); front.className = 'card-face card-front';
+        front.appendChild(generateCardContent(data));
+        const back = document.createElement('div'); back.className = 'card-face card-back';
+        back.innerHTML = `<img src="Nugget.png" onerror="this.src='https://api.dicebear.com/7.x/thumbs/svg?seed=Nugget&backgroundColor=fab1a0'">`;
+        card.appendChild(front); card.appendChild(back);
+        card.addEventListener('click', () => handleCardClick(card));
+        return card;
+    }
+
+    function handleCardClick(card) {
+        if (card.classList.contains('matched') || isProcessing) return;
+        if (currentMode === 'open') {
+            if (card.classList.contains('selected')) {
+                card.classList.remove('selected'); selectedCards = selectedCards.filter(c => c !== card); return;
+            }
+            if (selectedCards.length === 0 || card.dataset.id === selectedCards[0].dataset.id) {
+                card.classList.add('selected'); selectedCards.push(card);
+                if (selectedCards.length === 3) handleMatchFound();
+            } else {
+                shakeAndReset(card);
+            }
+        } else {
+            if (card.classList.contains('flipped')) return;
+            card.classList.add('flipped'); selectedCards.push(card);
+            if (selectedCards.length === 3) {
+                isProcessing = true; attempts++; updateStats();
+                const [c1, c2, c3] = selectedCards;
+                if (c1.dataset.id === c2.dataset.id && c2.dataset.id === c3.dataset.id) {
+                    setTimeout(() => { handleMatchFound(); isProcessing = false; }, previewDuration);
+                } else {
+                    setTimeout(() => selectedCards.forEach(c => c.classList.add('shaking')), previewDuration);
+                    setTimeout(() => {
+                        selectedCards.forEach(c => { c.classList.remove('shaking', 'flipped'); });
+                        selectedCards = []; isProcessing = false; nuggetSpeech.innerText = "Try again!";
+                    }, previewDuration + 600);
+                }
+            }
+        }
+    }
+
+    function shakeAndReset(card) {
+        card.classList.add('selected', 'shaking-faceup'); isProcessing = true;
+        nuggetSpeech.innerText = "Oops! Not part of this trio.";
+        setTimeout(() => {
+            card.classList.remove('selected', 'shaking-faceup');
+            nuggetSpeech.innerText = "Try again!"; isProcessing = false;
+        }, 600);
+    }
+
+    function handleMatchFound() {
+        selectedCards.forEach(c => { c.classList.remove('selected'); c.classList.add('matched'); });
+        selectedCards = []; matchesFound++;
+        const praises = ["Awesome!", "Great job!", "Correct!", "Nugget approves!"];
+        nuggetSpeech.innerText = praises[Math.floor(Math.random() * praises.length)] + ` (${matchesFound}/${totalSets})`;
+        if (matchesFound === totalSets) {
+            if (currentMode === 'open') mode1EndTime = new Date();
+            setTimeout(showWinnerModal, 1000);
+        }
+    }
+
+    // --- Modal & Certificate ---
+    function showWinnerModal() {
+        nuggetSpeech.innerText = "You found them all!";
+        modalOverlay.classList.remove('hidden');
+        document.getElementById('winner-name-input').focus();
+    }
+
+    function claimCertificate() {
+        const name = document.getElementById('winner-name-input').value.trim();
+        if (name === "") { alert("Please enter a name first!"); return; }
+        document.getElementById('final-cert-name').innerText = name;
+        document.getElementById('cert-date').innerText = new Date().toLocaleString();
+        const info = document.getElementById('cert-extra-info');
+        if (currentMode === 'memory') {
+            info.innerText = `Total Attempts: ${attempts}`;
+        } else {
+            const diff = Math.floor((mode1EndTime - mode1StartTime) / 1000);
+            info.innerText = `Time Taken: ${Math.floor(diff / 60)}m ${diff % 60}s`;
+        }
+        modalOverlay.classList.add('hidden');
+        board.classList.add('hidden');
+        gameControls.classList.add('hidden');
+        certView.classList.remove('hidden');
+        certButtons.classList.remove('hidden');
+        nuggetSpeech.innerText = "Congratulations! You can print your certificate now.";
+    }
+
+    // --- Teacher Printing ---
+    function printCardSet() {
+        const container = document.getElementById('print-layout');
+        container.innerHTML = '';
+        const p1 = document.createElement('div'); p1.className = 'print-page';
+        const p2 = document.createElement('div'); p2.className = 'print-page';
+        
+        const printDeck = generateRandomDeck(); // Get 8 fresh random trios
+
+        printDeck.forEach(data => {
+            const wrapF = document.createElement('div'); wrapF.className = 'print-card';
+            const f = document.createElement('div'); f.className = 'card-face card-front';
+            f.appendChild(generateCardContent(data)); wrapF.appendChild(f); p1.appendChild(wrapF);
+            
+            const wrapB = document.createElement('div'); wrapB.className = 'print-card';
+            const b = document.createElement('div'); b.className = 'card-face card-back';
+            b.innerHTML = `<img src="Nugget.png">`; wrapB.appendChild(b); p2.appendChild(wrapB);
+        });
+        container.appendChild(p1); container.appendChild(p2);
+        container.classList.add('visible-print');
+        window.print();
+        setTimeout(() => container.classList.remove('visible-print'), 1000);
+    }
+</script>
+</body>
+</html>
